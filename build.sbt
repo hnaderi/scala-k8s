@@ -281,7 +281,7 @@ lazy val sttp = module("sttp") {
     .settings(
       description := "sttp based client for kubernetes",
       libraryDependencies ++= Seq(
-        "com.softwaremill.sttp.client3" %%% "core" % "3.11.0"
+        "com.softwaremill.sttp.client3" %%% "core" % "3.11.1"
       )
     )
     .dependsOn(client, jawn)
@@ -473,7 +473,7 @@ lazy val docs = project
   .settings(
     libraryDependencies ++= Seq(
       "org.http4s" %%% "http4s-circe" % "0.23.39",
-      "com.softwaremill.sttp.client3" %%% "circe" % "3.11.0"
+      "com.softwaremill.sttp.client3" %%% "circe" % "3.11.1"
     )
   )
   .dependsOn(
@@ -519,7 +519,7 @@ lazy val exampleJVM = example("jvm") {
     .settings(
       libraryDependencies ++= Seq(
         "org.http4s" %%% "http4s-circe" % "0.23.39",
-        "com.softwaremill.sttp.client3" %%% "circe" % "3.11.0"
+        "com.softwaremill.sttp.client3" %%% "circe" % "3.11.1"
       )
     )
     .dependsOn(http4sNetty, http4sEmber, http4sJDK, circe, zio, sttp)
