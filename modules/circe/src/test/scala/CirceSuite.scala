@@ -17,7 +17,6 @@
 package dev.hnaderi.k8s.circe
 
 import dev.hnaderi.k8s.KObject
-import dev.hnaderi.k8s.scalacheck.Generators.arbitraryKObjects
 import dev.hnaderi.k8s.scalacheck.Generators._
 import dev.hnaderi.k8s.test.CodecSuite
 import io.circe.Json
