@@ -1,6 +1,8 @@
 package dev.hnaderi.k8s.generator
 
 import DataModel.{Resource, SubResource, MetaResource, EmptyObject, Primitive}
+import dev.hnaderi.k8s.generator.ModelPropertyType.Ref
+import scala.annotation.tailrec
 
 object ScalacheckGenerator {
   private def arbName(data: DataModel) =
@@ -34,7 +36,7 @@ $ctorArgs
     s""" Arbitrary($gen)"""
   }
 
-  private def print(data: Seq[DataModel]) = {
+  private def print(data: Seq[DataModel], isRecursive: DataModel => Boolean) = {
     val arbs = data
       .map { p =>
         val tpe = typeFor(p)
@@ -123,15 +125,6 @@ private[scalacheck] trait KObjectGenerators { self : NonPrimitiveGenerators with
     })
   }
 
-  /** A self reference can only be bounded if it is allowed to be absent; a
-    * required one has no terminating value to generate.
-    */
-  private def isRecursive(d: DataModel) =
-    d.name == "JSONSchemaProps" ||
-      selfRefs(d).exists(p =>
-        p.required && !p.typeName.isArray && !p.typeName.isObject
-      )
-
   /** Generates a self recursive model by counting the nesting depth and
     * terminating the recursive properties once the limit is reached.
     */
@@ -172,20 +165,71 @@ $ctorArgs
     )"""
   }
 
+  private def descendentPropertyRefs(
+      models: Seq[DataModel]
+  ): Set[DataModel] = {
+    val dataset = models.map(d => d.fullName -> d).toMap
+
+    def children(dm: DataModel): Set[String] =
+      dm.properties
+        .collect {
+          _.typeName match {
+            case ModelPropertyType.Object(valueType) => valueType
+            case ModelPropertyType.List(valueType)   => valueType
+            case ModelPropertyType.Ref(name)         => name
+          }
+        }
+        .toSet
+        .intersect(dataset.keySet)
+
+    val typeMap: Map[String, Set[String]] = dataset.mapValues(children)
+
+    @tailrec
+    def hasSelfReferenceRecurse(
+        toFind: String,
+        toSee: Set[String],
+        seen: Set[String] = Set.empty
+    ): Boolean = {
+      if (toSee.isEmpty) return false
+      if (toSee.contains(toFind) || seen.contains(toFind)) return true
+
+      val thisLevelProps = toSee.flatMap(typeMap).diff(seen)
+      if (thisLevelProps.contains(toFind)) return true
+
+      val seenSoFar = seen.union(toSee)
+      val toSeeNext = thisLevelProps.flatMap(typeMap).diff(seenSoFar)
+
+      return hasSelfReferenceRecurse(
+        toFind,
+        toSee = toSeeNext,
+        seen = seenSoFar
+      )
+    }
+
+    def hasSelfReference(dm: DataModel): Boolean =
+      hasSelfReferenceRecurse(dm.fullName, toSee = children(dm))
+
+    dataset.values.filter(hasSelfReference).toSet
+  }
+
   def write(scg: SourceCodeGenerator)(data: Seq[DataModel]) = {
+    val isRecursive = descendentPropertyRefs(data)
+
     val primitives = data.collect {
       case o: Primitive                => o
       case other if isRecursive(other) => other
     }
-    val other = data.collect {
-      case o: Resource if !isRecursive(o)     => (o, o.properties)
-      case o: SubResource if !isRecursive(o)  => (o, o.properties)
-      case o: MetaResource if !isRecursive(o) => (o, o.properties)
-      case o: EmptyObject                     => (o, o.properties)
-    }
+    val other = data
+      .filterNot(primitives.toSet)
+      .map(o => (o, o.properties))
+
     val kobjs = data.collect { case r: Resource => r }
-    scg.managed("", "NonPrimitiveGenerators").write(printOther(other))
-    scg.unmanaged("", "PrimitiveGenerators").write(print(primitives))
+    scg
+      .managed("", "NonPrimitiveGenerators")
+      .write(printOther(other))
+    scg
+      .unmanaged("", "PrimitiveGenerators")
+      .write(print(primitives, isRecursive))
     scg.managed("", "KObjectGenerators").write(printKObjects(kobjs))
   }
 }

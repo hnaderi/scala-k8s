@@ -146,32 +146,79 @@ class ScalacheckGeneratorSuite extends FunSuite {
     )
   }
 
-  // ---- JSONSchemaProps is recursive ----
+  // ---- recursive models
+
+  private def referTo(name: String) = ModelProperty(
+    "schema",
+    ModelPropertyType.Ref(s"dev.hnaderi.k8s.$name"),
+    required = false
+  )
+
+  private def modelWithReference(name: String, reference: String): DataModel =
+    DataModel.SubResource(
+      name,
+      "dev.hnaderi.k8s",
+      None,
+      Seq(nameStr, referTo(reference))
+    )
+
+  private val directRecursive =
+    modelWithReference("DirectRecursive", "DirectRecursive")
 
   test(
-    "JSONSchemaProps goes into PrimitiveGenerators as recursive special case"
+    "Direct recursive data model goes into PrimitiveGenerators as recursive special case"
   ) {
-    val jsonSchema = DataModel.SubResource(
-      "JSONSchemaProps",
-      "io.k8s.apiextensions",
-      None,
-      Seq(nameStr, nsOpt)
-    )
-    val (_, unmanaged) = generate(Seq(jsonSchema))
+    val (_, unmanaged) = generate(Seq(directRecursive))
     assert(
-      unmanaged("PrimitiveGenerators").contains("JSONSchemaProps"),
+      unmanaged("PrimitiveGenerators").contains("DirectRecursive"),
+      unmanaged("PrimitiveGenerators")
+    )
+  }
+  test(
+    "All indirect recursive data models go into PrimitiveGenerators as recursive special case"
+  ) {
+    val indirectRecursiveModels: Seq[DataModel] =
+      (1 to 100)
+        .map(i =>
+          modelWithReference(s"Indirect$i", s"Indirect${i + 1}")
+        ) :+ modelWithReference(s"Indirect101", "Indirect1")
+
+    val (_, unmanaged) =
+      generate(indirectRecursiveModels)
+    assert(
+      indirectRecursiveModels.forall(m =>
+        unmanaged("PrimitiveGenerators").contains(m.name)
+      ),
       unmanaged("PrimitiveGenerators")
     )
   }
 
-  test("JSONSchemaProps in PrimitiveGenerators uses for comprehension") {
-    val jsonSchema = DataModel.SubResource(
-      "JSONSchemaProps",
-      "io.k8s.apiextensions",
-      None,
-      Seq(nameStr, nsOpt)
+  test(
+    "Non recursive data model is ignored"
+  ) {
+    val indirectRecursiveA =
+      modelWithReference("IndirectRecursiveA", "IndirectRecursiveB")
+    val indirectRecursiveB =
+      modelWithReference("IndirectRecursiveB", "IndirectRecursiveA")
+    val indirectRecursiveModels: Seq[DataModel] =
+      Seq(indirectRecursiveA, indirectRecursiveB)
+    val nonRecursiveModels: Seq[DataModel] =
+      Seq(modelWithReference("NonRecursive", "IndirectRecursiveA"))
+
+    val (_, unmanaged) =
+      generate(indirectRecursiveModels ++ nonRecursiveModels)
+    assert(
+      indirectRecursiveModels.forall(m =>
+        unmanaged("PrimitiveGenerators").contains(m.name)
+      ) && !nonRecursiveModels.exists(m =>
+        unmanaged("PrimitiveGenerators").contains(m.name)
+      ),
+      unmanaged("PrimitiveGenerators")
     )
-    val (_, unmanaged) = generate(Seq(jsonSchema))
+  }
+
+  test("Recursive models in PrimitiveGenerators use for comprehension") {
+    val (_, unmanaged) = generate(Seq(directRecursive))
     assert(
       unmanaged("PrimitiveGenerators").contains("for {"),
       unmanaged("PrimitiveGenerators")
