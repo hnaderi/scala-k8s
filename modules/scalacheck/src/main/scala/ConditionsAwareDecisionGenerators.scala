@@ -28,8 +28,6 @@ import io.k8s.api.authorization.v1.UnconditionalDecision
 private[scalacheck] trait ConditionsAwareDecisionGenerators {
   self: NonPrimitiveGenerators =>
 
-  private val maxConditionDepth = 4
-
   private def conditionsAwareDecision(
       depth: Int = 0
   ): Gen[ConditionsAwareDecision] =
