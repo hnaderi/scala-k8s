@@ -29,6 +29,8 @@ ThisBuild / githubWorkflowJavaVersions := Seq(
   JavaSpec.temurin("21"),
   JavaSpec.temurin("25")
 )
+ThisBuild / githubWorkflowOSes := Seq("ubuntu-24.04")
+
 ThisBuild / githubWorkflowBuildMatrixFailFast := Some(false)
 // This job is used as a sign that all build jobs have been successful and is used by mergify
 ThisBuild / githubWorkflowAddedJobs += WorkflowJob(
