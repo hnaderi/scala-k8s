@@ -460,7 +460,7 @@ lazy val manifests = module("manifests") {
     .settings(
       description := "kubernetes manifests utilities",
       libraryDependencies ++= Seq(
-        "dev.hnaderi" %%% "yaml4s-backend" % "0.3.3"
+        "dev.hnaderi" %%% "yaml4s-backend" % "0.3.4"
       )
     )
     .dependsOn(objects)
