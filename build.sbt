@@ -21,6 +21,7 @@ val PrimaryJava = JavaSpec.temurin("17")
 val supportScalaVersions = Seq(scala212, scala213, scala3)
 
 ThisBuild / tlSitePublishBranch := Some("main")
+ThisBuild / tlCiReleaseBranches := Seq() // Disable snapshots to reduce sonatype limit usage
 ThisBuild / tlJdkRelease := Some(17)
 ThisBuild / scalaVersion := scala212
 ThisBuild / crossScalaVersions := supportScalaVersions
